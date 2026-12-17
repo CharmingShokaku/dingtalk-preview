@@ -126,6 +126,7 @@ export function createDtpServer({
       app: 'dingtalk-preview',
       version,
       runner,
+      clients: sseClients.size,
       target: {
         type: currentTarget.type,
         display: currentTarget.display,

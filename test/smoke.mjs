@@ -160,6 +160,7 @@ async function run() {
       assert.equal(res.status, 200);
       const data = JSON.parse(res.body);
       assert.equal(data.app, 'dingtalk-preview');
+      assert.equal(typeof data.clients, 'number');
       assert.equal(data.target.type, 'proxy');
       assert.equal(data.target.entry, '/');
     });

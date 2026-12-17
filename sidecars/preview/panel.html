@@ -38,6 +38,13 @@
       gap: 12px;
     }
 
+    .status-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
     .status-row {
       display: flex;
       align-items: center;
@@ -63,6 +70,13 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .status-sub {
+      padding-left: 16px;
+      font-size: 12px;
+      color: var(--dtp-muted);
+      line-height: 1.4;
     }
 
     .current-box {
@@ -112,6 +126,12 @@
       color: var(--dtp-danger);
     }
 
+    .hint-msg {
+      margin: -6px 0 0;
+      font-size: 12px;
+      color: var(--dtp-muted);
+    }
+
     .btn {
       height: 32px;
       padding: 0 12px;
@@ -138,18 +158,13 @@
     }
 
     .btn-primary {
+      width: 100%;
       height: 36px;
       border-color: var(--dtp-brand);
       background: var(--dtp-brand);
       color: #ffffff;
       font-size: 13px;
       font-weight: 600;
-    }
-
-    .actions {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
     }
 
     .recent-section {
@@ -187,16 +202,20 @@
       text-overflow: ellipsis;
     }
 
-    .recent-item:hover {
+    .recent-item:hover,
+    .recent-item.active {
       border-color: var(--dtp-brand);
     }
   </style>
 </head>
 <body>
   <main class="panel">
-    <div class="status-row">
-      <span id="status-dot" class="dot"></span>
-      <span id="status-text" class="status-text">启动中…</span>
+    <div class="status-block">
+      <div class="status-row">
+        <span id="status-dot" class="dot"></span>
+        <span id="status-text" class="status-text">启动中…</span>
+      </div>
+      <div id="status-sub" class="status-sub" hidden></div>
     </div>
 
     <div id="current-target" class="current-box" title="">—</div>
@@ -212,11 +231,9 @@
       <button id="preview-btn" class="btn" type="button">预览</button>
     </div>
     <p id="error-msg" class="error-msg" hidden></p>
+    <p id="hint-msg" class="hint-msg" hidden></p>
 
-    <div class="actions">
-      <button id="open-btn" class="btn btn-primary" type="button" disabled>在浏览器中打开工作台</button>
-      <button id="copy-btn" class="btn" type="button" disabled>复制链接</button>
-    </div>
+    <button id="copy-btn" class="btn btn-primary" type="button" disabled>复制链接</button>
 
     <section id="recent-section" class="recent-section" hidden>
       <div class="recent-heading">最近</div>
@@ -227,32 +244,26 @@
   <script>
     const statusDot = document.getElementById('status-dot');
     const statusText = document.getElementById('status-text');
+    const statusSub = document.getElementById('status-sub');
     const currentBox = document.getElementById('current-target');
     const targetInput = document.getElementById('target-input');
     const previewBtn = document.getElementById('preview-btn');
     const errorMsg = document.getElementById('error-msg');
-    const openBtn = document.getElementById('open-btn');
+    const hintMsg = document.getElementById('hint-msg');
     const copyBtn = document.getElementById('copy-btn');
     const recentSection = document.getElementById('recent-section');
     const recentList = document.getElementById('recent-list');
 
-    let previewUrl = '';
-    let pollTimer = null;
+    let activePort = null;
+    let copyUrl = '';
+    let clientCount = 0;
+    let hintTimer = null;
 
     function apiFetch(url, options) {
       if (window.sidecar && typeof window.sidecar.fetch === 'function') {
         return window.sidecar.fetch(url, options);
       }
       return fetch(url, options);
-    }
-
-    function openWorkbench(url) {
-      if (!url) return;
-      if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.openExternal === 'function') {
-        window.sidecar.ui.openExternal(url);
-        return;
-      }
-      window.open(url, '_blank', 'noopener,noreferrer');
     }
 
     function setError(message) {
@@ -267,18 +278,43 @@
       }
     }
 
+    function showSwitchHint(port) {
+      if (hintTimer) {
+        clearTimeout(hintTimer);
+        hintTimer = null;
+      }
+      hintMsg.textContent = `已切换，在内置浏览器打开 127.0.0.1:${port} 查看`;
+      hintMsg.hidden = false;
+      hintTimer = setTimeout(() => {
+        hintMsg.hidden = true;
+        hintMsg.textContent = '';
+        hintTimer = null;
+      }, 3000);
+    }
+
     function renderState(data) {
       const ready = Boolean(data && data.port && data.state);
-      previewUrl = ready ? data.previewUrl : '';
+      activePort = ready ? data.port : null;
+      copyUrl = ready ? `http://127.0.0.1:${data.port}/` : '';
+      clientCount = ready && typeof data.state.clients === 'number' ? data.state.clients : 0;
 
       statusDot.classList.toggle('running', ready);
       statusText.textContent = ready ? `运行中 · 127.0.0.1:${data.port}` : '启动中…';
+
+      if (ready) {
+        statusSub.hidden = false;
+        statusSub.textContent = clientCount > 0
+          ? `已连接 ${clientCount} 个工作台，切换目标会自动同步`
+          : `在内置浏览器打开 127.0.0.1:${data.port} 后可同步切换`;
+      } else {
+        statusSub.hidden = true;
+        statusSub.textContent = '';
+      }
 
       const display = ready && data.state.target ? data.state.target.display : '—';
       currentBox.textContent = display;
       currentBox.title = display;
 
-      openBtn.disabled = !ready;
       copyBtn.disabled = !ready;
 
       const recent = ready && Array.isArray(data.state.recent) ? data.state.recent : [];
@@ -288,17 +324,14 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'recent-item';
-        btn.textContent = item.display || item.target;
-        btn.title = item.display || item.target;
+        const label = item.display || item.target;
+        btn.textContent = label;
+        btn.title = label;
+        if (ready && display !== '—' && (item.display === display || item.target === display)) {
+          btn.classList.add('active');
+        }
         btn.addEventListener('click', () => void submitTarget(item.target || item.display));
         recentList.appendChild(btn);
-      }
-
-      if (!ready && !pollTimer) {
-        pollTimer = setInterval(() => void loadState(), 3000);
-      } else if (ready && pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
       }
     }
 
@@ -320,6 +353,7 @@
         return;
       }
       setError('');
+      const prevClients = clientCount;
       try {
         const res = await apiFetch('/api/target', {
           method: 'POST',
@@ -333,7 +367,10 @@
         }
         targetInput.value = '';
         await loadState();
-        openWorkbench(previewUrl);
+        const latestClients = typeof data.clients === 'number' ? data.clients : prevClients;
+        if (latestClients === 0 && activePort) {
+          showSwitchHint(activePort);
+        }
       } catch (err) {
         setError(err && err.message ? err.message : '请求失败');
       }
@@ -347,12 +384,10 @@
       }
     });
 
-    openBtn.addEventListener('click', () => openWorkbench(previewUrl));
-
     copyBtn.addEventListener('click', async () => {
-      if (!previewUrl) return;
+      if (!copyUrl) return;
       try {
-        await navigator.clipboard.writeText(previewUrl);
+        await navigator.clipboard.writeText(copyUrl);
         copyBtn.textContent = '已复制';
         setTimeout(() => {
           copyBtn.textContent = '复制链接';
@@ -361,6 +396,7 @@
     });
 
     void loadState();
+    setInterval(() => void loadState(), 3000);
   </script>
 </body>
 </html>

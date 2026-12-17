@@ -49,7 +49,7 @@ git clone https://github.com/CharmingShokaku/dingtalk-preview.git ~/.gemini/conf
 
 - 在 Antigravity 内置浏览器中直接打开 **`http://127.0.0.1:5788`**，会自动跳转到工作台并恢复上次使用的预览目标。
 - 支持通过 `?target=` 一步直达指定原型，例如：`http://127.0.0.1:5788/?target=localhost:5173`。
-- 在 Antigravity 右侧边栏打开 **「钉钉预览」** 面板，可直接输入目标、一键在浏览器打开工作台或点击最近使用过的目标。
+- 右侧「钉钉预览」面板可输入或选择最近目标，已在内置浏览器打开的工作台会自动切换；面板按钮不会自己打开浏览器。
 
 ### 在 Antigravity 对话中使用
 
