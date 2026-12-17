@@ -26,13 +26,13 @@
 Windows（PowerShell）：
 
 ```powershell
-git clone <你的仓库地址> "$env:USERPROFILE\.gemini\config\plugins\dingtalk-preview"
+git clone https://github.com/CharmingShokaku/dingtalk-preview.git "$env:USERPROFILE\.gemini\config\plugins\dingtalk-preview"
 ```
 
 macOS / Linux：
 
 ```bash
-git clone <你的仓库地址> ~/.gemini/config/plugins/dingtalk-preview
+git clone https://github.com/CharmingShokaku/dingtalk-preview.git ~/.gemini/config/plugins/dingtalk-preview
 ```
 
 ### 日常开发与更新
