@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>审批详情</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --surface: #ffffff;
+      --text: #171a1d;
+      --muted: #646a73;
+      --border: #e5e8ef;
+      --brand: #0089ff;
+      --danger-bg: #ffece8;
+      --danger-text: #d93025;
+      --ok: #15803d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    }
+
+    .page {
+      min-height: 100vh;
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+    }
+
+    .back-link {
+      font-size: 14px;
+      color: var(--brand);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .content {
+      flex: 1;
+      padding: 16px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .title {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .kv-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .kv-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .kv {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .kv-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .kv-value {
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .timeline-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f0f2f5;
+    }
+
+    .timeline-item:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .status-ok {
+      color: var(--ok);
+      font-weight: 500;
+    }
+
+    .footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      position: sticky;
+      bottom: 0;
+    }
+
+    .btn {
+      height: 40px;
+      padding: 0 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      border: 0;
+      color: #ffffff;
+    }
+
+    @media (max-width: 599px) {
+      .footer {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <a class="back-link" href="/index.html">← 返回列表</a>
+      <span class="badge">待我处理</span>
+    </header>
+
+    <main class="content">
+      <section class="card">
+        <h1 class="title">华东客户差旅报销</h1>
+        <p class="sub">单号：A-101 · 申请人：林溪（产品部）</p>
+        <div class="kv-list">
+          <div class="kv">
+            <span class="kv-label">报销金额</span>
+            <span class="kv-value">¥ 3,480.00</span>
+          </div>
+          <div class="kv">
+            <span class="kv-label">出差时间</span>
+            <span class="kv-value">2026-12-12 至 2026-12-14</span>
+          </div>
+          <div class="kv">
+            <span class="kv-label">出差城市</span>
+            <span class="kv-value">上海 / 杭州</span>
+          </div>
+          <div class="kv">
+            <span class="kv-label">费用归属</span>
+            <span class="kv-value">华东大区客户交付项目</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="title" style="font-size:15px;">审批节点</h2>
+        <ul class="timeline">
+          <li class="timeline-item">
+            <span>林溪 · 发起申请</span>
+            <span class="status-ok">12-16 09:40</span>
+          </li>
+          <li class="timeline-item">
+            <span>张敏 · 直属主管</span>
+            <span class="status-ok">已同意 · 12-16 14:15</span>
+          </li>
+          <li class="timeline-item">
+            <span>我 · 财务复核</span>
+            <span style="color:#c26a00;font-weight:500;">待审批</span>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <button class="btn btn-secondary" type="button">退回</button>
+      <button class="btn btn-primary" type="button">同意</button>
+    </footer>
+  </div>
+</body>
+</html>
