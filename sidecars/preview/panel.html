@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>钉钉预览</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --dtp-bg: var(--background, #ffffff);
+      --dtp-fg: var(--foreground, #171a1d);
+      --dtp-border: var(--border, #e1e5ec);
+      --dtp-card: var(--card, #f6f7f9);
+      --dtp-muted: var(--muted-foreground, #646a73);
+      --dtp-brand: #0089ff;
+      --dtp-ok: #16a34a;
+      --dtp-danger: #d93025;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--dtp-bg);
+      color: var(--dtp-fg);
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    }
+
+    .panel {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9ca3af;
+      flex-shrink: 0;
+    }
+
+    .dot.running {
+      background: var(--dtp-ok);
+    }
+
+    .status-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .current-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--dtp-border);
+      background: var(--dtp-card);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--dtp-fg);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .target-input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--dtp-border);
+      background: var(--dtp-bg);
+      color: var(--dtp-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .target-input:focus {
+      border-color: var(--dtp-brand);
+    }
+
+    .target-input.error {
+      border-color: var(--dtp-danger);
+    }
+
+    .error-msg {
+      margin: -6px 0 0;
+      font-size: 12px;
+      color: var(--dtp-danger);
+    }
+
+    .btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 7px;
+      border: 1px solid var(--dtp-border);
+      background: var(--dtp-card);
+      color: var(--dtp-fg);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn:hover:not(:disabled) {
+      filter: brightness(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      height: 36px;
+      border-color: var(--dtp-brand);
+      background: var(--dtp-brand);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .recent-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .recent-heading {
+      font-size: 12px;
+      color: var(--dtp-muted);
+      font-weight: 500;
+    }
+
+    .recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .recent-item {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--dtp-border);
+      background: var(--dtp-card);
+      color: var(--dtp-fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .recent-item:hover {
+      border-color: var(--dtp-brand);
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div class="status-row">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text" class="status-text">启动中…</span>
+    </div>
+
+    <div id="current-target" class="current-box" title="">—</div>
+
+    <div class="input-row">
+      <input
+        id="target-input"
+        class="target-input"
+        type="text"
+        placeholder="localhost:5173 或本地 HTML 路径"
+        aria-label="预览目标"
+      />
+      <button id="preview-btn" class="btn" type="button">预览</button>
+    </div>
+    <p id="error-msg" class="error-msg" hidden></p>
+
+    <div class="actions">
+      <button id="open-btn" class="btn btn-primary" type="button" disabled>在浏览器中打开工作台</button>
+      <button id="copy-btn" class="btn" type="button" disabled>复制链接</button>
+    </div>
+
+    <section id="recent-section" class="recent-section" hidden>
+      <div class="recent-heading">最近</div>
+      <div id="recent-list" class="recent-list"></div>
+    </section>
+  </main>
+
+  <script>
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const currentBox = document.getElementById('current-target');
+    const targetInput = document.getElementById('target-input');
+    const previewBtn = document.getElementById('preview-btn');
+    const errorMsg = document.getElementById('error-msg');
+    const openBtn = document.getElementById('open-btn');
+    const copyBtn = document.getElementById('copy-btn');
+    const recentSection = document.getElementById('recent-section');
+    const recentList = document.getElementById('recent-list');
+
+    let previewUrl = '';
+    let pollTimer = null;
+
+    function apiFetch(url, options) {
+      if (window.sidecar && typeof window.sidecar.fetch === 'function') {
+        return window.sidecar.fetch(url, options);
+      }
+      return fetch(url, options);
+    }
+
+    function openWorkbench(url) {
+      if (!url) return;
+      if (window.sidecar && window.sidecar.ui && typeof window.sidecar.ui.openExternal === 'function') {
+        window.sidecar.ui.openExternal(url);
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function setError(message) {
+      if (message) {
+        errorMsg.textContent = message;
+        errorMsg.hidden = false;
+        targetInput.classList.add('error');
+      } else {
+        errorMsg.textContent = '';
+        errorMsg.hidden = true;
+        targetInput.classList.remove('error');
+      }
+    }
+
+    function renderState(data) {
+      const ready = Boolean(data && data.port && data.state);
+      previewUrl = ready ? data.previewUrl : '';
+
+      statusDot.classList.toggle('running', ready);
+      statusText.textContent = ready ? `运行中 · 127.0.0.1:${data.port}` : '启动中…';
+
+      const display = ready && data.state.target ? data.state.target.display : '—';
+      currentBox.textContent = display;
+      currentBox.title = display;
+
+      openBtn.disabled = !ready;
+      copyBtn.disabled = !ready;
+
+      const recent = ready && Array.isArray(data.state.recent) ? data.state.recent : [];
+      recentList.innerHTML = '';
+      recentSection.hidden = recent.length === 0;
+      for (const item of recent) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'recent-item';
+        btn.textContent = item.display || item.target;
+        btn.title = item.display || item.target;
+        btn.addEventListener('click', () => void submitTarget(item.target || item.display));
+        recentList.appendChild(btn);
+      }
+
+      if (!ready && !pollTimer) {
+        pollTimer = setInterval(() => void loadState(), 3000);
+      } else if (ready && pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    async function loadState() {
+      try {
+        const res = await apiFetch('/api/state', { cache: 'no-store' });
+        if (!res.ok) throw new Error('state error');
+        const data = await res.json();
+        renderState(data);
+      } catch {
+        renderState(null);
+      }
+    }
+
+    async function submitTarget(rawTarget) {
+      const value = String(rawTarget || '').trim();
+      if (!value) {
+        setError('请输入目标地址或本地路径');
+        return;
+      }
+      setError('');
+      try {
+        const res = await apiFetch('/api/target', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target: value })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || '切换目标失败');
+          return;
+        }
+        targetInput.value = '';
+        await loadState();
+        openWorkbench(previewUrl);
+      } catch (err) {
+        setError(err && err.message ? err.message : '请求失败');
+      }
+    }
+
+    previewBtn.addEventListener('click', () => void submitTarget(targetInput.value));
+    targetInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void submitTarget(targetInput.value);
+      }
+    });
+
+    openBtn.addEventListener('click', () => openWorkbench(previewUrl));
+
+    copyBtn.addEventListener('click', async () => {
+      if (!previewUrl) return;
+      try {
+        await navigator.clipboard.writeText(previewUrl);
+        copyBtn.textContent = '已复制';
+        setTimeout(() => {
+          copyBtn.textContent = '复制链接';
+        }, 1500);
+      } catch {}
+    });
+
+    void loadState();
+  </script>
+</body>
+</html>

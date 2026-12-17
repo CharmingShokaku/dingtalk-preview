@@ -1,13 +1,11 @@
-import http from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_PORT, MAX_PORT, probeRunningDtp, requestJson } from './probe.mjs';
 import { createDtpServer } from './server.mjs';
 import { resolveTarget } from './target.mjs';
 
 const ROOT_DIR = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DEFAULT_DEMO_DIR = resolve(ROOT_DIR, 'web', 'demo');
-const DEFAULT_PORT = 5788;
-const MAX_PORT = 5799;
 
 function parseArgs(argv) {
   let target = '';
@@ -31,81 +29,27 @@ function parseArgs(argv) {
   return { target, startPort };
 }
 
-function requestJson(port, path, method = 'GET', body = null) {
-  return new Promise((resolveReq, rejectReq) => {
-    const payload = body ? JSON.stringify(body) : null;
-    const req = http.request(
-      {
-        host: '127.0.0.1',
-        port,
-        path,
-        method,
-        timeout: 1500,
-        headers: payload
-          ? {
-              'Content-Type': 'application/json',
-              'Content-Length': Buffer.byteLength(payload)
-            }
-          : {}
-      },
-      res => {
-        let raw = '';
-        res.setEncoding('utf8');
-        res.on('data', chunk => {
-          raw += chunk;
-        });
-        res.on('end', () => {
-          try {
-            resolveReq({ status: res.statusCode, data: JSON.parse(raw) });
-          } catch {
-            resolveReq({ status: res.statusCode, data: null });
-          }
-        });
-      }
-    );
-
-    req.on('timeout', () => {
-      req.destroy(new Error('ETIMEDOUT'));
-    });
-    req.on('error', rejectReq);
-    if (payload) req.write(payload);
-    req.end();
-  });
-}
-
-async function probeRunningDtp(port) {
-  try {
-    const res = await requestJson(port, '/__dtp/api/state', 'GET');
-    if (res.status === 200 && res.data && res.data.app === 'dingtalk-preview') {
-      return 'dingtalk-preview';
-    }
-    return 'occupied';
-  } catch (err) {
-    if (err && (err.code === 'ECONNREFUSED' || err.code === 'EHOSTUNREACH')) {
-      return 'free';
-    }
-    return 'occupied';
-  }
-}
-
 async function main() {
   const { target, startPort } = parseArgs(process.argv.slice(2));
-  const resolved = resolveTarget(target, DEFAULT_DEMO_DIR);
-  const effectiveTarget = target || resolved.display;
+  if (target) {
+    resolveTarget(target, DEFAULT_DEMO_DIR);
+  }
 
   for (let port = startPort; port <= MAX_PORT; port += 1) {
     const probe = await probeRunningDtp(port);
 
     if (probe === 'dingtalk-preview') {
-      const updated = await requestJson(port, '/__dtp/api/target', 'POST', {
-        target: effectiveTarget
-      });
-      if (updated.status !== 200) {
-        console.error(updated.data?.error || '更新已运行服务目标失败');
-        process.exit(1);
+      if (target) {
+        const updated = await requestJson(port, '/__dtp/api/target', 'POST', { target });
+        if (updated.status !== 200) {
+          console.error(updated.data?.error || '更新已运行服务目标失败');
+          process.exit(1);
+        }
+        console.log(`Reusing DingTalk Preview: http://127.0.0.1:${port}/__dtp/`);
+        console.log(`Target: ${updated.data.target.display}`);
+      } else {
+        console.log(`Reusing DingTalk Preview: http://127.0.0.1:${port}/__dtp/`);
       }
-      console.log(`Reusing DingTalk Preview: http://127.0.0.1:${port}/__dtp/`);
-      console.log(`Target: ${updated.data.target.display}`);
       process.exit(0);
     }
 
@@ -116,8 +60,9 @@ async function main() {
     const dtp = createDtpServer({
       port,
       host: '127.0.0.1',
-      target: effectiveTarget,
-      defaultDemoDir: DEFAULT_DEMO_DIR
+      target,
+      defaultDemoDir: DEFAULT_DEMO_DIR,
+      runner: 'cli'
     });
 
     try {

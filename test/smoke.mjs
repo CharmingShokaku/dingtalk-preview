@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,10 +83,11 @@ async function run() {
   const upstreamPort = upstream.address().port;
   const upstreamUrl = `http://127.0.0.1:${upstreamPort}`;
 
-  const dtp = createDtpServer({ port: 0, host: '127.0.0.1', target: upstreamUrl });
-  const dtpPort = await dtp.start(0);
+  const tempDir = await mkdtemp(join(tmpdir(), 'dtp-smoke-'));
+  const stateFile = join(tempDir, 'state.json');
 
-  let tempDir = '';
+  const dtp = createDtpServer({ port: 0, host: '127.0.0.1', target: upstreamUrl, stateFile });
+  const dtpPort = await dtp.start(0);
 
   try {
     await check('1. Proxy GET / returns 200 and matching body', async () => {
@@ -198,7 +199,6 @@ async function run() {
     });
 
     await check('10. SSE emits reload within 1.5s when file changes in static target', async () => {
-      tempDir = await mkdtemp(join(tmpdir(), 'dtp-smoke-'));
       await writeFile(join(tempDir, 'index.html'), '<h1>v1</h1>', 'utf8');
 
       const switchRes = await rawHttpRequest({
@@ -244,12 +244,68 @@ async function run() {
         });
       });
     });
+
+    await check('11. sec-fetch-dest: document on /page2.html?x=1 redirects 302 to /__dtp/?path=...', async () => {
+      const res = await rawHttpRequest({
+        port: dtpPort,
+        path: '/page2.html?x=1',
+        headers: { 'sec-fetch-dest': 'document' }
+      });
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.location, '/__dtp/?path=%2Fpage2.html%3Fx%3D1');
+    });
+
+    await check('12. sec-fetch-dest: document on /?target=localhost%3A5173 redirects 302 to /__dtp/?target=...', async () => {
+      const res = await rawHttpRequest({
+        port: dtpPort,
+        path: '/?target=localhost%3A5173',
+        headers: { 'sec-fetch-dest': 'document' }
+      });
+      assert.equal(res.status, 302);
+      assert.ok(
+        typeof res.headers.location === 'string' && res.headers.location.startsWith('/__dtp/?target='),
+        `Unexpected location: ${res.headers.location}`
+      );
+    });
+
+    await check('13. sec-fetch-dest: iframe on / returns 200', async () => {
+      const res = await rawHttpRequest({
+        port: dtpPort,
+        path: '/',
+        headers: { 'sec-fetch-dest': 'iframe' }
+      });
+      assert.equal(res.status, 200);
+    });
+
+    await check('14. stateFile persists lastTarget and recent, and restores on restart', async () => {
+      const stateFile2 = join(tempDir, 'state2.json');
+      const dtp1 = createDtpServer({ port: 0, host: '127.0.0.1', target: '', stateFile: stateFile2, runner: 'sidecar' });
+      const port1 = await dtp1.start(0);
+      try {
+        dtp1.setTarget(DEMO_DIR);
+        const saved = JSON.parse(await readFile(stateFile2, 'utf8'));
+        assert.equal(saved.lastTarget, DEMO_DIR);
+
+        const apiRes = await rawHttpRequest({ port: port1, path: '/__dtp/api/state' });
+        assert.equal(apiRes.status, 200);
+        const apiData = JSON.parse(apiRes.body);
+        assert.equal(apiData.runner, 'sidecar');
+        assert.equal(apiData.recent[0].display, DEMO_DIR);
+      } finally {
+        await dtp1.close();
+      }
+
+      const dtp2 = createDtpServer({ port: 0, host: '127.0.0.1', target: '', stateFile: stateFile2, runner: 'sidecar' });
+      try {
+        assert.equal(dtp2.getState().target.display, DEMO_DIR);
+      } finally {
+        await dtp2.close();
+      }
+    });
   } finally {
     await dtp.close();
     await new Promise(r => upstream.close(r));
-    if (tempDir) {
-      await rm(tempDir, { recursive: true, force: true }).catch(() => {});
-    }
+    await rm(tempDir, { recursive: true, force: true }).catch(() => {});
   }
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed`);

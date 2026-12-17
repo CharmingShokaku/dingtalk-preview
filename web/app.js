@@ -73,6 +73,7 @@ const customCloseBtn = document.getElementById('dtp-custom-close');
 const fitBtn = document.getElementById('dtp-fit-btn');
 const fitText = document.getElementById('dtp-fit-text');
 const targetInput = document.getElementById('dtp-target-input');
+const recentList = document.getElementById('dtp-recent');
 const refreshBtn = document.getElementById('dtp-refresh-btn');
 
 const mainEl = document.getElementById('dtp-main');
@@ -147,6 +148,7 @@ function readInitialParams() {
     : resolveSizeFor(device, mode);
 
   const rawPath = params.get('path');
+  const rawTarget = params.get('target');
   const fit = params.get('fit') === '1';
 
   return {
@@ -155,7 +157,8 @@ function readInitialParams() {
     w: size.w,
     h: size.h,
     fit,
-    path: rawPath ? normalizePath(rawPath) : null
+    path: rawPath ? normalizePath(rawPath) : null,
+    target: rawTarget && rawTarget.trim() ? rawTarget.trim() : null
   };
 }
 
@@ -182,6 +185,7 @@ let lastTargetAppliedAt = 0;
 
 function syncUrl() {
   const url = new URL(window.location.href);
+  url.searchParams.delete('target');
   url.searchParams.set('device', state.device);
   url.searchParams.set('mode', state.mode);
   url.searchParams.set('w', String(state.w));
@@ -543,6 +547,19 @@ function reloadKeepingState() {
   iframe.setAttribute('src', currentPath);
 }
 
+function populateRecentList(recent) {
+  if (!recentList) return;
+  recentList.innerHTML = '';
+  if (!Array.isArray(recent)) return;
+  for (const item of recent) {
+    const val = item && (item.target || item.display);
+    if (!val) continue;
+    const opt = document.createElement('option');
+    opt.value = val;
+    recentList.appendChild(opt);
+  }
+}
+
 function setTargetInputDisplay(displayText) {
   targetDisplay = displayText || '';
   if (document.activeElement !== targetInput || targetInput.readOnly) {
@@ -557,6 +574,7 @@ function applyTargetState(data, { navigateToEntry = false } = {}) {
   const key = `${t.type || ''}|${t.display || ''}|${t.entry || ''}`;
   const isRecentDuplicate = key === lastTargetKey && Date.now() - lastTargetAppliedAt < 800;
 
+  populateRecentList(data && data.recent);
   setTargetInputDisplay(t.display || '');
 
   if (navigateToEntry && !isRecentDuplicate) {
@@ -682,16 +700,49 @@ function connectSse() {
 
 async function init() {
   renderShell({ navigateIfMoved: false });
+  connectSse();
+
+  let targetFailed = false;
+  if (initial.target) {
+    try {
+      const res = await fetch('/__dtp/api/target', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target: initial.target })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        applyTargetState(data, { navigateToEntry: true });
+        return;
+      }
+      targetFailed = true;
+      targetDisplay = initial.target;
+      targetInput.value = initial.target;
+      targetInput.classList.add('dtp-target-error');
+      targetInput.title = data.error || '更新预览目标失败';
+    } catch (err) {
+      targetFailed = true;
+      targetDisplay = initial.target;
+      targetInput.value = initial.target;
+      targetInput.classList.add('dtp-target-error');
+      targetInput.title = err && err.message ? err.message : '网络请求失败';
+    }
+  }
+
   try {
     const data = await fetchState();
-    setTargetInputDisplay(data.target && data.target.display);
-    if (!initial.path) {
+    populateRecentList(data.recent);
+    if (!targetFailed) {
+      setTargetInputDisplay(data.target && data.target.display);
+    } else {
+      targetDisplay = (data.target && data.target.display) || '';
+    }
+    if (!initial.path || initial.target) {
       currentPath = normalizePath((data.target && data.target.entry) || '/');
     }
   } catch {}
   syncUrl();
   iframe.setAttribute('src', currentPath);
-  connectSse();
 }
 
 void init();

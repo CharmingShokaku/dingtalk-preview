@@ -14,27 +14,34 @@ description: 在钉钉多端容器（手机微应用、手机沉浸式、PC 工�
 - 本地开发服务 URL（如 `http://localhost:5173`、`localhost:3000`、`127.0.0.1:8080`）
 - 本地 HTML 文件夹或 `.html` 文件的绝对路径
 
-## 2. 启动后台预览服务
+## 2. 检查或更新后台预览服务
 
-CLI 脚本位于本 `SKILL.md` 所在目录往上两级的 `server/cli.mjs`：
-
-- 本文件相对插件根目录路径：`skills/dingtalk-preview/SKILL.md`
-- 解析绝对路径：取本文件所在目录的 `../..` 下的 `server/cli.mjs`（例如已安装插件通常在 `~/.gemini/config/plugins/dingtalk-preview/server/cli.mjs`）。
-
-使用 `run_command` 启动服务（务必设置 `IsDaemon=true`、`WaitMsBeforeAsync=3000`）：
+首先检查常驻预览服务是否已经在运行（默认端口 `5788`）：
 
 ```powershell
-node "<abs_plugin_dir>/server/cli.mjs" "<target>"
+Invoke-WebRequest -Uri "http://127.0.0.1:5788/__dtp/api/state" -UseBasicParsing
 ```
 
-- 如果 `5788` 端口上已有运行中的 `dingtalk-preview` 服务，CLI 会自动把新 `target` 写入运行中实例并直接退出（exit 0），这是预期行为。
-- 从命令输出中的 `DingTalk Preview: http://127.0.0.1:<port>/__dtp/` 读取实际端口（默认 `5788`）。
+- **已在运行**：若指定了新 `target`，通过 `POST /__dtp/api/target` 更新目标：
+
+  ```powershell
+  $body = @{ target = "<target>" } | ConvertTo-Json -Compress
+  Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5788/__dtp/api/target" -ContentType "application/json" -Body $body
+  ```
+
+- **未在运行**：取本 `SKILL.md` 所在目录往上两级的 `server/cli.mjs`（即插件根目录 `skills/dingtalk-preview/SKILL.md` 对应的 `../../server/cli.mjs`，通常在 `~/.gemini/config/plugins/dingtalk-preview/server/cli.mjs`），用 `run_command`（`IsDaemon=true`、`WaitMsBeforeAsync=3000`）启动后备服务：
+
+  ```powershell
+  node "<abs_plugin_dir>/server/cli.mjs" "<target>"
+  ```
+
+  从命令输出中的 `DingTalk Preview: http://127.0.0.1:<port>/__dtp/` 读取实际端口（默认 `5788`）。
 
 ## 3. 交给用户打开
 
-将工作台链接提供给用户，请用户在 **Antigravity 内置浏览器**中打开：
+将一步直达链接提供给用户，请用户在 **Antigravity 内置浏览器**中打开（`<encoded_target>` 为 `target` 经 URL 编码后的值；未指定 `target` 时直接给 `http://127.0.0.1:<port>/`）：
 
-`http://127.0.0.1:<port>/__dtp/?device=mobile&mode=miniapp`
+`http://127.0.0.1:<port>/?target=<encoded_target>`
 
 **不要自己用浏览器工具或脚本抓取、检查这个工作台页面。**
 

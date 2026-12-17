@@ -43,20 +43,30 @@ git clone https://github.com/CharmingShokaku/dingtalk-preview.git ~/.gemini/conf
 
 ## 使用方法
 
+### 开箱即用（推荐）
+
+启用插件后，后台预览服务会随 Antigravity 自动常驻运行（状态与最近记录保存在 `~/.dingtalk-preview/state.json`）：
+
+- 在 Antigravity 内置浏览器中直接打开 **`http://127.0.0.1:5788`**，会自动跳转到工作台并恢复上次使用的预览目标。
+- 支持通过 `?target=` 一步直达指定原型，例如：`http://127.0.0.1:5788/?target=localhost:5173`。
+- 在 Antigravity 右侧边栏打开 **「钉钉预览」** 面板，可直接输入目标、一键在浏览器打开工作台或点击最近使用过的目标。
+
 ### 在 Antigravity 对话中使用
 
-直接对助手描述你想预览的目标即可，例如：
+也可以直接对助手描述你想预览的目标，例如：
 
 - `用钉钉多端预览打开 localhost:5173`
 - `在钉钉手机微应用容器里预览 C:\path\to\prototype.html`
 - `检查这个页面在钉钉侧边栏里的显示效果`
 
-助手会自动启动后台服务并给出工作台链接（如 `http://127.0.0.1:5788/__dtp/`），在 Antigravity 内置浏览器打开即可使用。
+助手会更新当前服务目标并给出一步直达链接，在 Antigravity 内置浏览器打开即可使用。
 
-### 手动 CLI 启动
+### 后备方式（手动 CLI 启动）
+
+当 sidecar 服务不可用或需要独立启动时，可手动运行 CLI：
 
 ```bash
-# 使用内置示例原型启动（demo 模式）
+# 恢复上次目标或使用内置示例原型启动
 node server/cli.mjs
 
 # 预览本地开发服务

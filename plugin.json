@@ -1,7 +1,7 @@
 {
   "name": "dingtalk-preview",
   "displayName": "钉钉多端预览",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在 Antigravity 内置浏览器中按 1:1 真实尺寸切换钉钉手机与 PC 容器预览本地原型，支持同源 Inspect 定位与路由/滚动保留。",
   "homepage": "https://github.com/CharmingShokaku/dingtalk-preview",
   "repository": "https://github.com/CharmingShokaku/dingtalk-preview",
